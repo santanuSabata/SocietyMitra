@@ -1,0 +1,15 @@
+{
+  "name": "SocietyMitra",
+  "shortName": "SocietyMitra",
+  "version": "1.0.0",
+  "description": "Full-stack Housing Society, Gatekeeper, and Parking Management web application inspired by ADDA (ind.adda.io).",
+  "societyDemo": "Greenfield Heights CHS",
+  "stack": {
+    "backend": "Node.js, Express, TypeScript",
+    "frontend": "React, Vite, TypeScript, Tailwind CSS",
+    "database": "PostgreSQL with Drizzle ORM",
+    "mobile": "Capacitor Android Scaffold"
+  },
+  "author": "SocietyMitra Team",
+  "license": "MIT"
+}

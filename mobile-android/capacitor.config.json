@@ -1,0 +1,17 @@
+{
+  "appId": "in.societymitra.app",
+  "appName": "SocietyMitra",
+  "webDir": "../frontend/dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1800,
+      "backgroundColor": "#059669",
+      "showSpinner": false
+    }
+  }
+}

@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Environment
+.env
+.env.local
+.env.*.local
+.pgdata/
+
+# Build outputs
+dist/
+backend/dist/
+frontend/dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Runtime uploads, exports & backups
+uploads/*
+!uploads/.gitkeep
+exports/*
+!exports/.gitkeep
+private_backups/*.dump
+private_backups/*.sql
+private_backups/*.json
+!private_backups/.gitkeep
+!private_backups/*.sh
+!private_backups/*.ps1
+!private_backups/README.md
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Mobile build artifacts
+mobile-android/android/app/build/
+mobile-android/android/.gradle/
