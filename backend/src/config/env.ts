@@ -2,7 +2,12 @@ import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
 
-const projectRoot = path.resolve(__dirname, '../../..');
+const candidateRoot = path.resolve(__dirname, '../../..');
+const projectRoot = fs.existsSync(path.join(process.cwd(), 'frontend'))
+  ? process.cwd()
+  : fs.existsSync(path.join(candidateRoot, 'frontend'))
+  ? candidateRoot
+  : path.resolve(__dirname, '../../../../..');
 dotenv.config({ path: path.join(projectRoot, '.env') });
 dotenv.config();
 
@@ -13,9 +18,9 @@ const resolveDir = (dirEnv: string | undefined, fallback: string) => {
 
 export const env = {
   projectRoot,
-  port: Number(process.env.PORT || 5000),
+  port: Number(process.env.PORT || 3000),
   nodeEnv: process.env.NODE_ENV || 'development',
-  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
+  frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
   databaseUrl:
     process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/societymitra',
   jwtSecret:

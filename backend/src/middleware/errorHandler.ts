@@ -44,9 +44,17 @@ export function errorHandler(
     });
     return;
   }
-  if (pgErr?.code === 'ECONNREFUSED') {
+  if (
+    pgErr?.code === 'ECONNREFUSED' ||
+    pgErr?.code === 'ENOTFOUND' ||
+    pgErr?.code === 'ETIMEDOUT' ||
+    pgErr?.code === 'ECONNRESET' ||
+    pgErr?.message?.toLowerCase().includes('connection terminated') ||
+    pgErr?.message?.toLowerCase().includes('timeout exceeded when trying to connect')
+  ) {
     res.status(503).json({
-      error: 'Database connection unavailable. Please ensure PostgreSQL is running and DATABASE_URL is configured.',
+      error:
+        'Database connection unavailable. Provision Cloud SQL or configure DATABASE_URL to enable live data.',
     });
     return;
   }

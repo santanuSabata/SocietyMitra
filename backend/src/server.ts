@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -10,6 +12,8 @@ const app = express();
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: false,
+    frameguard: false,
   })
 );
 app.use(
@@ -27,15 +31,28 @@ app.use('/uploads', express.static(env.uploadDir));
 // Mount versioned REST API
 app.use('/api/v1', apiRoutes);
 
-// 404 handler
+// 404 handler for API routes
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API endpoint not found' });
 });
 
+// Serve built React frontend (single-process mode)
+const frontendDistDir = path.join(env.projectRoot, 'frontend', 'dist');
+if (fs.existsSync(frontendDistDir)) {
+  app.use(express.static(frontendDistDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(frontendDistDir, 'index.html'));
+  });
+}
+
 // Central error handler
 app.use(errorHandler);
 
-app.listen(env.port, () => {
-  console.log(`SocietyMitra API running at http://localhost:${env.port}/api/v1`);
+app.listen(env.port, '0.0.0.0', () => {
+  console.log(`SocietyMitra running at http://0.0.0.0:${env.port} (API: /api/v1)`);
   console.log(`Society: ${env.societyName} | Environment: ${env.nodeEnv}`);
 });
