@@ -64,8 +64,10 @@ export function CarQrGatePage() {
 
   const loadHistory = async () => {
     try {
-      const { data } = await api.get<{ events: GateEventRow[] }>('/gate/car-qr/history');
-      setHistory(data.events);
+      const { data } = await api.get<{ events?: GateEventRow[]; history?: GateEventRow[] }>('/gate/car-qr/history');
+      setHistory(
+        Array.isArray(data?.events) ? data.events : Array.isArray(data?.history) ? data.history : []
+      );
     } catch {
       // silent
     }
@@ -280,7 +282,7 @@ export function CarQrGatePage() {
               <input
                 value={manualInput}
                 onChange={(e) => setManualInput(e.target.value)}
-                placeholder="e.g., MH 12 AB 4521 or {QR JSON}"
+                placeholder="e.g., MH 12 AB 1024 or {QR JSON}"
                 className="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono"
               />
               <button
@@ -292,9 +294,9 @@ export function CarQrGatePage() {
               </button>
             </div>
             <p className="text-[11px] text-slate-500">
-              Registered demo plates: <strong className="font-mono">MH 12 AB 4521</strong> (A-101),{' '}
-              <strong className="font-mono">MH 12 EV 9088</strong> (A-102 EV),{' '}
-              <strong className="font-mono">MH 12 KL 7742</strong> (A-201)
+              Registered demo plates: <strong className="font-mono">MH 12 AB 1024</strong> (A-102),{' '}
+              <strong className="font-mono">MH 12 EV 7788</strong> (A-102 EV),{' '}
+              <strong className="font-mono">MH 12 EF 9090</strong> (B-101)
             </p>
           </form>
         </section>

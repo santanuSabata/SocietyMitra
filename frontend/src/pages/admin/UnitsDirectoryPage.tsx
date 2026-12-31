@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Plus, Building2, CarFront, Users, Search, QrCode, FileSpreadsheet, Download } from 'lucide-react';
 import { api, downloadAuthorizedFile, formatINR, getApiError } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
@@ -7,6 +8,12 @@ import { Modal } from '../../components/Modal';
 import { VehicleQrModal } from '../../components/VehicleQrModal';
 import { ExcelImportModal } from '../../components/ExcelImportModal';
 
+interface Society {
+  id: number;
+  name: string;
+  city: string;
+  currentFlats: number;
+}
 interface Tower {
   id: number;
   name: string;
@@ -48,6 +55,8 @@ const PAGE_SIZE = 50;
 export function UnitsDirectoryPage() {
   const { notify } = useToast();
   const [tab, setTab] = useState<'units' | 'residents' | 'vehicles'>('units');
+  const [societies, setSocieties] = useState<Society[]>([]);
+  const [selectedTenantId, setSelectedTenantId] = useState<number>(1);
   const [towers, setTowers] = useState<Tower[]>([]);
   const [units, setUnits] = useState<Unit[]>([]);
   const [residents, setResidents] = useState<Resident[]>([]);
@@ -70,15 +79,18 @@ export function UnitsDirectoryPage() {
     monthlyParkingFee: 300,
   });
 
-  const loadAll = async () => {
+  const loadAll = async (tenantId = selectedTenantId) => {
     try {
       const [t, u, r, v] = await Promise.all([
         api.get('/towers'),
-        api.get('/units'),
+        api.get(`/units?tenantId=${tenantId}`),
         api.get('/residents'),
         api.get('/vehicles'),
       ]);
       setTowers(t.data.towers);
+      if (Array.isArray(u.data.societies)) {
+        setSocieties(u.data.societies);
+      }
       setUnits(u.data.units);
       setResidents(r.data.residents);
       setVehicles(v.data.vehicles);
@@ -91,12 +103,12 @@ export function UnitsDirectoryPage() {
   };
 
   useEffect(() => {
-    loadAll();
-  }, []);
+    loadAll(selectedTenantId);
+  }, [selectedTenantId]);
 
   useEffect(() => {
     setPage(1);
-  }, [tab, towerFilter, search]);
+  }, [tab, towerFilter, search, selectedTenantId]);
 
   const q = search.trim().toLowerCase();
 
@@ -197,6 +209,23 @@ export function UnitsDirectoryPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {societies.length > 1 && (
+            <select
+              aria-label="Select society"
+              value={selectedTenantId}
+              onChange={(e) => {
+                setSelectedTenantId(Number(e.target.value));
+                setTowerFilter('ALL');
+              }}
+              className="px-3 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              {societies.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.city}) — {s.currentFlats} flats
+                </option>
+              ))}
+            </select>
+          )}
           <button
             onClick={handleExportExcel}
             disabled={exportingExcel}
@@ -212,6 +241,13 @@ export function UnitsDirectoryPage() {
             <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
             Import Excel
           </button>
+          <Link
+            to="/member-registration"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0f2747] hover:bg-[#163661] text-white text-sm font-semibold whitespace-nowrap"
+          >
+            <Users className="w-4 h-4" />
+            Register Member
+          </Link>
           <button
             onClick={() => setOpenUnitModal(true)}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"

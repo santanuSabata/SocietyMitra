@@ -1,0 +1,505 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== PRIMITIVES ====================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        ('email' in request.auth.token && request.auth.token.email is string && request.auth.token.email.lower() == 'sabatasantanu@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidRole(role) {
+      return role in ['super_admin', 'admin', 'resident', 'gatekeeper'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'phone', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'name', 'phone', 'role', 'activeViewRole',
+          'unitId', 'flatNumber', 'avatarUrl', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.phone is string && data.phone.size() <= 32
+        && data.role is string && isValidRole(data.role)
+        && (!('activeViewRole' in data) || (data.activeViewRole is string && isValidRole(data.activeViewRole)))
+        && (!('unitId' in data) || data.unitId == null || data.unitId is int)
+        && (!('flatNumber' in data) || data.flatNumber == null || (data.flatNumber is string && data.flatNumber.size() <= 32))
+        && (!('avatarUrl' in data) || data.avatarUrl == null || (data.avatarUrl is string && data.avatarUrl.size() <= 1024))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data, ownerId) {
+      return data.keys().hasAll(['ownerId', 'societyName', 'seeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'societyName', 'seeded', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == ownerId && isValidId(data.ownerId)
+        && data.societyName is string && data.societyName.size() >= 1 && data.societyName.size() <= 140
+        && data.seeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceRecord(data, ownerId) {
+      return data.keys().hasAll(['ownerId', 'numId', 'payload', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'numId', 'payload', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == ownerId && isValidId(data.ownerId)
+        && data.numId is int && data.numId >= 1 && data.numId <= 100000000
+        && data.payload is map && data.payload.size() <= 45
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function ownsParentWorkspace(ownerId) {
+      return exists(/databases/$(database)/documents/workspaces/$(ownerId))
+        && get(/databases/$(database)/documents/workspaces/$(ownerId)).data.ownerId == request.auth.uid;
+    }
+
+    function canCreateWorkspaceRecord(ownerId, docId) {
+      return isVerified()
+        && isValidId(ownerId)
+        && isValidId(docId)
+        && isValidWorkspaceRecord(incoming(), ownerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (ownerId == request.auth.uid && incoming().ownerId == request.auth.uid && ownsParentWorkspace(ownerId))
+          || isAdmin()
+        );
+    }
+
+    function canUpdateWorkspaceRecord(ownerId, docId) {
+      return isVerified()
+        && isValidId(ownerId)
+        && isValidId(docId)
+        && isValidWorkspaceRecord(incoming(), ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().numId == existing().numId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'updatedAt'])
+        && (
+          (ownerId == request.auth.uid && existing().ownerId == request.auth.uid && ownsParentWorkspace(ownerId))
+          || isAdmin()
+        );
+    }
+
+    function canDeleteWorkspaceRecord(ownerId, docId) {
+      return isVerified()
+        && isValidId(ownerId)
+        && isValidId(docId)
+        && (
+          (ownerId == request.auth.uid && existing().ownerId == request.auth.uid && ownsParentWorkspace(ownerId))
+          || isAdmin()
+        );
+    }
+
+    // ==================== CONNECTION HEALTH PROBE ====================
+    match /test/{docId} {
+      allow get: if isSignedIn() && docId == 'connection';
+    }
+
+    // ==================== ADMIN MARKERS ====================
+    match /admins/{adminId} {
+      allow get: if isVerified() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow write: if false;
+    }
+
+    // ==================== USER PROFILES (PII ISOLATED) ====================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isVerified() && (resource.data.uid == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (userId == request.auth.uid && incoming().role == 'resident')
+          || isAdmin()
+        );
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            userId == request.auth.uid
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'phone', 'activeViewRole', 'avatarUrl', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ==================== WORKSPACES & TYPED SUBCOLLECTIONS ====================
+    match /workspaces/{ownerId} {
+      allow get: if isValidId(ownerId) && (isOwner(ownerId) || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(ownerId)
+        && isValidWorkspace(incoming(), ownerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (ownerId == request.auth.uid || isAdmin());
+
+      allow update: if isVerified()
+        && isValidId(ownerId)
+        && isValidWorkspace(incoming(), ownerId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['societyName', 'seeded', 'updatedAt'])
+        && (ownerId == request.auth.uid || isAdmin());
+
+      allow delete: if isAdmin() && isValidId(ownerId);
+
+      // Towers
+      match /towers/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Units
+      match /units/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Residents (PII isolated inside owner workspace)
+      match /residents/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Vehicles
+      match /vehicles/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Daily Staff
+      match /dailyStaff/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Staff Attendance
+      match /staffAttendance/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Parking Slots
+      match /parkingSlots/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Parking Sessions
+      match /parkingSessions/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Visitor Invites
+      match /visitorInvites/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Visitor Logs
+      match /visitorLogs/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Gate Events
+      match /gateEvents/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Maintenance Invoices
+      match /invoices/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Payments
+      match /payments/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Society Expenses
+      match /expenses/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Helpdesk Tickets
+      match /tickets/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Amenities
+      match /amenities/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Amenity Bookings
+      match /amenityBookings/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Notices
+      match /notices/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Community Posts
+      match /communityPosts/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Polls
+      match /polls/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Documents
+      match /documents/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Meetings
+      match /meetings/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Vendors
+      match /vendors/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Vendor Bills
+      match /vendorBills/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Vendor Payments
+      match /vendorPayments/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Blacklist
+      match /blacklist/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Audit Logs
+      match /auditLogs/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(ownerId) && isValidId(docId);
+      }
+
+      // Chart of Accounts
+      match /chartOfAccounts/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Journal Entries
+      match /journalEntries/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // SaaS Plans
+      match /saasPlans/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // SaaS Tenants
+      match /saasTenants/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // SaaS Payments
+      match /saasPayments/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Payment Settings
+      match /paymentSettings/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if canUpdateWorkspaceRecord(ownerId, docId);
+        allow delete: if canDeleteWorkspaceRecord(ownerId, docId);
+      }
+
+      // Email Logs
+      match /emailLogs/{docId} {
+        allow get: if isValidId(ownerId) && isValidId(docId) && (isOwner(ownerId) || isAdmin());
+        allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+        allow create: if canCreateWorkspaceRecord(ownerId, docId);
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(ownerId) && isValidId(docId);
+      }
+    }
+  }
+}

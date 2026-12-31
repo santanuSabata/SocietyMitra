@@ -14,6 +14,7 @@ import {
   CreditCard,
   Check,
   Power,
+  Sparkles,
 } from 'lucide-react';
 import { api, formatDate, formatDateTime, formatINR, getApiError } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
@@ -126,6 +127,7 @@ export function SuperAdminPage({ section = 'societies' }: { section?: SuperAdmin
   const tab = section === 'overview' ? 'societies' : section;
   const [data, setData] = useState<SuperOverview | null>(null);
   const [emails, setEmails] = useState<EmailLogRow[]>([]);
+  const [seedingSample, setSeedingSample] = useState(false);
 
   // Search / filters
   const [societySearch, setSocietySearch] = useState('');
@@ -209,6 +211,21 @@ export function SuperAdminPage({ section = 'societies' }: { section?: SuperAdmin
   useEffect(() => {
     load();
   }, []);
+
+  const handleSeedTenSocieties = async () => {
+    setSeedingSample(true);
+    try {
+      const res = await api.post<{ seeded: boolean; societies: number; totalFlats: number }>(
+        '/workspace/seed-10-societies'
+      );
+      notify(`Loaded ${res.data.societies} societies (${res.data.totalFlats.toLocaleString('en-IN')} total flats)!`);
+      load();
+    } catch (err) {
+      notify(getApiError(err, 'Failed to load sample societies'), 'error');
+    } finally {
+      setSeedingSample(false);
+    }
+  };
 
   const filteredTenants = useMemo(() => {
     if (!data) return [];
@@ -509,6 +526,16 @@ export function SuperAdminPage({ section = 'societies' }: { section?: SuperAdmin
           </p>
         </div>
         <div className="relative flex flex-wrap gap-2 w-full sm:w-auto">
+          {data.tenants.length < 10 && (
+            <button
+              onClick={handleSeedTenSocieties}
+              disabled={seedingSample}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-bold text-xs sm:text-sm shadow-md"
+            >
+              <Sparkles className="w-4 h-4" />
+              {seedingSample ? 'Loading...' : 'Load 10 Societies (600 Flats)'}
+            </button>
+          )}
           <button
             onClick={() => openAddPayment()}
             className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur border border-white/15 text-white font-semibold text-xs sm:text-sm"

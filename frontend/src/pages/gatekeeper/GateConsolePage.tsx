@@ -104,12 +104,19 @@ export function GateConsolePage() {
         api.get('/parking/map'),
         api.get('/gate/visitors?status=inside'),
       ]);
-      setUnits(u.data.units);
-      setSlots(p.data.slots);
-      setInsideVisitors(v.data.logs);
-      if (u.data.units[0] && !walkIn.unitId) {
-        setWalkIn((prev) => ({ ...prev, unitId: String(u.data.units[0].id) }));
-        setDenyForm((prev) => ({ ...prev, unitId: String(u.data.units[0].id) }));
+      const nextUnits: Unit[] = Array.isArray(u.data?.units) ? u.data.units : [];
+      const nextSlots: ParkingSlot[] = Array.isArray(p.data?.slots) ? p.data.slots : [];
+      const nextLogs: VisitorLog[] = Array.isArray(v.data?.logs)
+        ? v.data.logs
+        : Array.isArray(v.data?.visitors)
+        ? v.data.visitors
+        : [];
+      setUnits(nextUnits);
+      setSlots(nextSlots);
+      setInsideVisitors(nextLogs);
+      if (nextUnits[0] && !walkIn.unitId) {
+        setWalkIn((prev) => ({ ...prev, unitId: String(nextUnits[0].id) }));
+        setDenyForm((prev) => ({ ...prev, unitId: String(nextUnits[0].id) }));
       }
     } catch (err) {
       notify(getApiError(err), 'error');
@@ -260,6 +267,7 @@ export function GateConsolePage() {
       });
       notify(data.message, 'success');
       setCarInput('');
+      load();
     } catch (err: unknown) {
       const axiosErr = err as { response?: { status?: number; data?: { decision?: 'DENIED'; barrier?: string; message?: string } } };
       if (axiosErr?.response?.status === 403 && axiosErr.response.data?.decision === 'DENIED') {
@@ -319,9 +327,8 @@ export function GateConsolePage() {
             <div>
               <h2 className="text-lg font-bold">Verify 6-Digit Gate Pass OTP</h2>
               <p className="text-xs text-slate-500">
-                Step 1: Check OTP → Step 2: Capture camera photo → Validate entry. Demo OTPs:{' '}
-                <strong className="font-mono">482910</strong>,{' '}
-                <strong className="font-mono">739154</strong>
+                Step 1: Check OTP → Step 2: Capture camera photo → Validate entry. Demo OTP:{' '}
+                <strong className="font-mono">482910</strong>
               </p>
             </div>
           </div>
@@ -396,7 +403,7 @@ export function GateConsolePage() {
                 Car QR Code Boom Barrier (Quick Entry / Exit)
               </h2>
               <p className="text-xs text-slate-500">
-                Paste a signed QR payload or type a vehicle plate (e.g., <strong className="font-mono">MH 12 AB 4521</strong>) — or open the full camera scanner.
+                Paste a signed QR payload or type a vehicle plate (e.g., <strong className="font-mono">MH 12 AB 1024</strong>) — or open the full camera scanner.
               </p>
             </div>
           </div>
@@ -412,7 +419,7 @@ export function GateConsolePage() {
           <input
             value={carInput}
             onChange={(e) => setCarInput(e.target.value)}
-            placeholder="Scan / paste Car QR JSON or enter Plate (MH 12 AB 4521)"
+            placeholder="Scan / paste Car QR JSON or enter Plate (MH 12 AB 1024)"
             className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"
           />
           <button

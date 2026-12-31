@@ -49,6 +49,8 @@ const commands: CommandItem[] = [
   { to: '/super-admin/emails', label: 'Registration Email Alerts', group: 'SaaS Platform', icon: MailCheck, roles: ['super_admin'], keywords: 'rwa signup email notification' },
   { to: '/', label: 'Dashboard Overview', group: 'Overview', icon: LayoutDashboard, roles: ['admin', 'resident'] },
   { to: '/gate-console', label: 'Gatekeeper Console', group: 'Gate & Security', icon: ShieldCheck, roles: ['admin', 'gatekeeper'], keywords: 'otp visitor entry' },
+  { to: '/gate-poster', label: 'Gate QR Posters (Printable)', group: 'Gate & Security', icon: QrCode, roles: ['admin', 'gatekeeper'], keywords: 'poster print barrier qr entry' },
+  { to: '/scan-gate', label: 'Scan Gate Poster QR', group: 'Gate & Security', icon: ScanLine, roles: ['resident', 'admin', 'gatekeeper'], keywords: 'open gate car boom barrier scan poster' },
   { to: '/car-gate', label: 'Car QR Gate Scanner', group: 'Gate & Security', icon: ScanLine, roles: ['admin', 'gatekeeper'], keywords: 'vehicle boom barrier qr' },
   { to: '/visitors', label: 'Visitor & Gate Logs', group: 'Gate & Security', icon: Users, roles: ['admin', 'gatekeeper'] },
   { to: '/staff-attendance', label: 'Daily Staff Attendance', group: 'Gate & Security', icon: UserCheck, roles: ['admin', 'gatekeeper'], keywords: 'maid driver cook' },

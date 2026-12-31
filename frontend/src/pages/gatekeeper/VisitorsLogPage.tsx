@@ -26,10 +26,10 @@ export function VisitorsLogPage() {
 
   const load = async (status?: string) => {
     try {
-      const { data } = await api.get<{ logs: VisitorLog[] }>(
+      const { data } = await api.get<{ logs?: VisitorLog[]; visitors?: VisitorLog[] }>(
         `/gate/visitors${status ? `?status=${status}` : ''}`
       );
-      setLogs(data.logs);
+      setLogs(Array.isArray(data?.logs) ? data.logs : Array.isArray(data?.visitors) ? data.visitors : []);
     } catch (err) {
       notify(getApiError(err), 'error');
     }

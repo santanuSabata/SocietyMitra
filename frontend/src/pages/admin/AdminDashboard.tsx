@@ -23,6 +23,8 @@ import { StatusBadge } from '../../components/StatusBadge';
 
 interface Overview {
   societyName: string;
+  seeded?: boolean;
+  totalSocieties?: number;
   kpis: {
     totalUnits: number;
     occupiedUnits: number;
@@ -103,14 +105,39 @@ function getGreeting() {
 export function AdminDashboard() {
   const { user } = useAuth();
   const [data, setData] = useState<Overview | null>(null);
+  const [seeding, setSeeding] = useState(false);
   const { notify } = useToast();
 
-  useEffect(() => {
+  const loadOverview = () => {
     api
       .get<Overview>('/dashboard/overview')
       .then((res) => setData(res.data))
       .catch((err) => notify(getApiError(err), 'error'));
+  };
+
+  useEffect(() => {
+    loadOverview();
   }, []);
+
+  const handleLoadSampleData = async () => {
+    setSeeding(true);
+    try {
+      if (data?.seeded === false) {
+        await api.post<{ seeded: boolean; count: number }>('/workspace/seed');
+        notify('Loaded 10 societies with 600 flats each (6,000 total flats)!');
+      } else {
+        const res = await api.post<{ seeded: boolean; societies: number; totalFlats: number }>(
+          '/workspace/seed-10-societies'
+        );
+        notify(`Loaded ${res.data.societies} societies (${res.data.totalFlats.toLocaleString('en-IN')} total flats)!`);
+      }
+      loadOverview();
+    } catch (err) {
+      notify(getApiError(err, 'Failed to load sample data'), 'error');
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   if (!data) {
     return (
@@ -168,13 +195,42 @@ export function AdminDashboard() {
         </div>
       </div>
 
+      {/* Explicit Sample Data Setup / 10-Society Loader */}
+      {(data.seeded === false || kpis.totalUnits < 600 || (data.totalSocieties || 0) < 10) && (
+        <div className="saas-card p-5 border-emerald-300/70 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
+              {data.seeded === false
+                ? 'Your society workspace is ready'
+                : 'Load 10 sample societies (600 flats each)'}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5">
+              Populate 10 housing societies with 600 flats each (6,000 managed flats across Towers A–F) along with sample payments, bills, parking, notices & helpdesk.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={seeding}
+            onClick={handleLoadSampleData}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-bold shadow-sm transition-colors"
+          >
+            <Sparkles className="w-4 h-4" />
+            {seeding ? 'Loading Societies...' : 'Load 10 Societies (600 Flats Each)'}
+          </button>
+        </div>
+      )}
+
       {/* Primary KPIs */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <KpiCard
           title="Occupancy"
           value={`${kpis.occupiedUnits} / ${kpis.totalUnits}`}
           trend={`${occRate}%`}
-          subtitle={`${kpis.totalResidents} residents`}
+          subtitle={
+            data.totalSocieties && data.totalSocieties > 1
+              ? `${data.totalSocieties} societies • ${kpis.totalResidents} residents`
+              : `${kpis.totalResidents} residents`
+          }
           icon={Building2}
           tone="emerald"
         />

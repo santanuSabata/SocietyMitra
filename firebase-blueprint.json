@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "name": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "resident", "gatekeeper"] },
+        "activeViewRole": { "type": "string", "enum": ["super_admin", "admin", "resident", "gatekeeper"] },
+        "unitId": { "type": "integer" },
+        "flatNumber": { "type": "string", "maxLength": 32 },
+        "avatarUrl": { "type": "string", "maxLength": 512 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "name", "phone", "role", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Society workspace owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "societyName": { "type": "string", "maxLength": 140 },
+        "seeded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "societyName", "seeded", "createdAt", "updatedAt"]
+    },
+    "WorkspaceRecord": {
+      "title": "WorkspaceRecord",
+      "description": "Owner-scoped society ERP record stored in typed subcollections.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "numId": { "type": "integer" },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "numId", "payload", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profiles (PII owner-only)."
+    },
+    "/workspaces/{ownerId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Per-user society workspace root document."
+    },
+    "/workspaces/{ownerId}/towers/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Society towers/blocks." },
+    "/workspaces/{ownerId}/units/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Flats/units directory." },
+    "/workspaces/{ownerId}/residents/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Resident directory (PII isolated to owner)." },
+    "/workspaces/{ownerId}/vehicles/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Registered vehicles and QR stickers." },
+    "/workspaces/{ownerId}/dailyStaff/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Daily domestic help staff." },
+    "/workspaces/{ownerId}/staffAttendance/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Staff gate check-in/out logs." },
+    "/workspaces/{ownerId}/parkingSlots/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Parking bays across zones A, B, C, V." },
+    "/workspaces/{ownerId}/parkingSessions/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Active and closed parking sessions." },
+    "/workspaces/{ownerId}/visitorInvites/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Pre-approved guest invites and OTP codes." },
+    "/workspaces/{ownerId}/visitorLogs/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Visitor entry/exit gate logs." },
+    "/workspaces/{ownerId}/gateEvents/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Boom barrier and gate audit events." },
+    "/workspaces/{ownerId}/invoices/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Maintenance invoices." },
+    "/workspaces/{ownerId}/payments/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Maintenance payments and receipts." },
+    "/workspaces/{ownerId}/expenses/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Society expenses ledger." },
+    "/workspaces/{ownerId}/tickets/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Helpdesk tickets and comments." },
+    "/workspaces/{ownerId}/amenities/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Bookable society amenities." },
+    "/workspaces/{ownerId}/amenityBookings/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Amenity slot reservations." },
+    "/workspaces/{ownerId}/notices/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Official society notices and circulars." },
+    "/workspaces/{ownerId}/communityPosts/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Community feed discussions." },
+    "/workspaces/{ownerId}/polls/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Community polls and votes." },
+    "/workspaces/{ownerId}/documents/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Society document repository metadata." },
+    "/workspaces/{ownerId}/meetings/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "AGM, SGM, and committee meetings." },
+    "/workspaces/{ownerId}/vendors/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Vendors and AMC contractors." },
+    "/workspaces/{ownerId}/vendorBills/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Vendor accounts payable bills." },
+    "/workspaces/{ownerId}/vendorPayments/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Vendor payout vouchers." },
+    "/workspaces/{ownerId}/blacklist/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Blacklisted visitors register." },
+    "/workspaces/{ownerId}/auditLogs/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "System audit trail entries." },
+    "/workspaces/{ownerId}/chartOfAccounts/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Chart of accounts." },
+    "/workspaces/{ownerId}/journalEntries/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Double-entry journal vouchers." },
+    "/workspaces/{ownerId}/saasPlans/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "SaaS subscription plans." },
+    "/workspaces/{ownerId}/saasTenants/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Managed housing society tenants." },
+    "/workspaces/{ownerId}/saasPayments/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "SaaS billing payment records." },
+    "/workspaces/{ownerId}/paymentSettings/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Gateway configuration metadata." },
+    "/workspaces/{ownerId}/emailLogs/{docId}": { "schema": { "$ref": "#/entities/WorkspaceRecord" }, "description": "Notification preview logs." }
+  }
+}

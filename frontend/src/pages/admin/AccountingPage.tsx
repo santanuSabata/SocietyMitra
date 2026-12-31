@@ -6,6 +6,11 @@ import { useToast } from '../../context/ToastContext';
 import { KpiCard } from '../../components/KpiCard';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Modal } from '../../components/Modal';
+import {
+  FinanceAnalyticsPanel,
+  FinanceInvoice,
+  FinancePayment,
+} from '../../components/FinanceCharts';
 
 interface Summary {
   totalIncome: number;
@@ -42,6 +47,9 @@ export function AccountingPage() {
   const { notify } = useToast();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [invoices, setInvoices] = useState<FinanceInvoice[]>([]);
+  const [payments, setPayments] = useState<FinancePayment[]>([]);
+  const [chartsLoading, setChartsLoading] = useState(true);
   const [coa, setCoa] = useState<CoaAccount[]>([]);
   const [tb, setTb] = useState<TrialBalance | null>(null);
   const [open, setOpen] = useState(false);
@@ -65,14 +73,18 @@ export function AccountingPage() {
 
   const load = async () => {
     try {
-      const [s, e, c, t] = await Promise.all([
+      const [s, e, inv, pay, c, t] = await Promise.all([
         api.get<Summary>('/billing/summary'),
         api.get<{ expenses: Expense[] }>('/billing/expenses'),
+        api.get<{ invoices: FinanceInvoice[] }>('/billing/invoices'),
+        api.get<{ payments: FinancePayment[] }>('/billing/payments'),
         api.get<{ accounts: CoaAccount[] }>('/accounting/coa'),
         api.get<TrialBalance>('/accounting/trial-balance'),
       ]);
       setSummary(s.data);
       setExpenses(e.data.expenses);
+      setInvoices(inv.data.invoices || []);
+      setPayments(pay.data.payments || []);
       setCoa(c.data.accounts);
       setTb(t.data);
       if (c.data.accounts.length >= 2 && !jvForm.debitAccountId) {
@@ -84,6 +96,8 @@ export function AccountingPage() {
       }
     } catch (err) {
       notify(getApiError(err), 'error');
+    } finally {
+      setChartsLoading(false);
     }
   };
 
@@ -172,6 +186,14 @@ export function AccountingPage() {
           <KpiCard title="Net Balance" value={formatINR(summary.netBalance)} icon={Wallet} tone="sky" />
         </div>
       )}
+
+      <FinanceAnalyticsPanel
+        invoices={invoices}
+        payments={payments}
+        expenses={expenses}
+        loading={chartsLoading}
+        title="Accounting Collection Trends & Expense Breakdown"
+      />
 
       {/* Trial Balance (Double-Entry Verification) */}
       {tb && (

@@ -7,6 +7,11 @@ import { Modal } from '../../components/Modal';
 import { ReceiptModal } from '../../components/ReceiptModal';
 import { RazorpayPayButton } from '../../components/RazorpayCheckoutModal';
 import { RazorpaySettingsModal } from '../../components/RazorpaySettingsModal';
+import {
+  FinanceAnalyticsPanel,
+  FinanceExpense,
+  FinancePayment,
+} from '../../components/FinanceCharts';
 
 interface Invoice {
   id: number;
@@ -30,6 +35,9 @@ const PAGE_SIZE = 50;
 export function BillingPage() {
   const { notify } = useToast();
   const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [payments, setPayments] = useState<FinancePayment[]>([]);
+  const [expenses, setExpenses] = useState<FinanceExpense[]>([]);
+  const [chartsLoading, setChartsLoading] = useState(true);
   const [gatewayMode, setGatewayMode] = useState<'live' | 'demo'>('demo');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -64,14 +72,20 @@ export function BillingPage() {
 
   const load = async () => {
     try {
-      const [invRes, cfgRes] = await Promise.all([
+      const [invRes, payRes, expRes, cfgRes] = await Promise.all([
         api.get<{ invoices: Invoice[] }>('/billing/invoices'),
+        api.get<{ payments: FinancePayment[] }>('/billing/payments'),
+        api.get<{ expenses: FinanceExpense[] }>('/billing/expenses'),
         api.get<{ mode: 'live' | 'demo' }>('/razorpay/config'),
       ]);
       setInvoices(invRes.data.invoices);
+      setPayments(payRes.data.payments || []);
+      setExpenses(expRes.data.expenses || []);
       setGatewayMode(cfgRes.data.mode);
     } catch (err) {
       notify(getApiError(err), 'error');
+    } finally {
+      setChartsLoading(false);
     }
   };
 
@@ -189,6 +203,14 @@ export function BillingPage() {
           Configure Razorpay API Keys
         </button>
       </div>
+
+      <FinanceAnalyticsPanel
+        invoices={invoices}
+        payments={payments}
+        expenses={expenses}
+        loading={chartsLoading}
+        title="Billing Collection Trends & Expense Breakdown"
+      />
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3">

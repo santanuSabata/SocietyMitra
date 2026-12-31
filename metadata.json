@@ -7,9 +7,13 @@
   "stack": {
     "backend": "Node.js, Express, TypeScript",
     "frontend": "React, Vite, TypeScript, Tailwind CSS",
-    "database": "PostgreSQL with Drizzle ORM",
+    "database": "Firebase Cloud Firestore (shared dev and production database)",
     "mobile": "Capacitor Android Scaffold"
   },
   "author": "SocietyMitra Team",
-  "license": "MIT"
+  "license": "MIT",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

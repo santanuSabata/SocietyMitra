@@ -1,7 +1,10 @@
+import fs from 'fs';
+import path from 'path';
 import { Router } from 'express';
 import { authenticate, authorize } from '../middleware/auth';
 import { asyncHandler } from '../middleware/errorHandler';
 import { upload, excelUpload } from '../config/upload';
+import { env } from '../config/env';
 
 import * as authCtrl from '../controllers/authController';
 import * as dashCtrl from '../controllers/dashboardController';
@@ -28,8 +31,30 @@ const router = Router();
 router.get(
   '/health',
   asyncHandler(async (_req, res) => {
+    const cfgPath = path.join(env.projectRoot, 'firebase-applet-config.json');
+    if (fs.existsSync(cfgPath)) {
+      const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as {
+        projectId?: string;
+        firestoreDatabaseId?: string;
+      };
+      res.json({
+        status: 'ok',
+        service: 'SocietyMitra API',
+        provider: 'firestore',
+        database: 'connected',
+        projectId: raw.projectId || null,
+        databaseId: raw.firestoreDatabaseId || null,
+        environment: env.nodeEnv,
+      });
+      return;
+    }
     const dbOk = await checkDbConnection();
-    res.json({ status: 'ok', service: 'SocietyMitra API', database: dbOk ? 'connected' : 'disconnected' });
+    res.json({
+      status: 'ok',
+      service: 'SocietyMitra API',
+      database: dbOk ? 'connected' : 'disconnected',
+      environment: env.nodeEnv,
+    });
   })
 );
 

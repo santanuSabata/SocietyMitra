@@ -70,13 +70,21 @@ export function ResidentDashboard() {
               : 'Resident Self-Service Portal'}
           </p>
         </div>
-        <Link
-          to="/pre-approve"
-          className="relative w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white text-emerald-900 font-bold text-sm hover:bg-emerald-50 shadow-md transition-colors"
-        >
-          <QrCode className="w-4 h-4" />
-          Invite Guest / QR Pass
-        </Link>
+        <div className="relative flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <Link
+            to="/scan-gate"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white text-emerald-900 font-bold text-sm hover:bg-emerald-50 shadow-md transition-colors whitespace-nowrap"
+          >
+            <QrCode className="w-4 h-4" />
+            Scan Gate QR
+          </Link>
+          <Link
+            to="/pre-approve"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600/80 hover:bg-emerald-600 text-white border border-white/20 font-bold text-sm shadow-md transition-colors whitespace-nowrap"
+          >
+            Invite Guest
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

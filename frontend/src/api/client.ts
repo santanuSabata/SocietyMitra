@@ -1,31 +1,33 @@
 import axios from 'axios';
+import { auth } from '../firebase/config';
+import { firestoreAxiosAdapter } from '../firebase/apiAdapter';
 
 export const TOKEN_KEY = 'societymitra_token';
 
 export const api = axios.create({
   baseURL: '/api/v1',
+  adapter: firestoreAxiosAdapter,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY);
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+api.interceptors.request.use(async (config) => {
+  const user = auth.currentUser;
+  if (user) {
+    try {
+      const token = await user.getIdToken();
+      config.headers.Authorization = `Bearer ${token}`;
+    } catch {
+      // Ignore token refresh errors; adapter handles auth check
+    }
   }
   return config;
 });
 
 api.interceptors.response.use(
   (res) => res,
-  (err) => {
-    if (err.response?.status === 401 && !window.location.pathname.includes('/login')) {
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem('societymitra_user');
-    }
-    return Promise.reject(err);
-  }
+  (err) => Promise.reject(err)
 );
 
 export function getApiError(err: unknown, fallback = 'Something went wrong'): string {

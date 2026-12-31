@@ -30,6 +30,9 @@ import {
   LogOut,
   PanelLeftClose,
   X,
+  Scale,
+  PawPrint,
+  Radio,
 } from 'lucide-react';
 import { useAuth, UserRole } from '../context/AuthContext';
 
@@ -88,9 +91,12 @@ const navGroups: NavGroup[] = [
     title: 'Gate & Security',
     items: [
       { to: '/gate-console', label: 'Gate Console', icon: ShieldCheck, roles: ['gatekeeper', 'admin'] },
-      { to: '/car-gate', label: 'Car QR Gate', icon: ScanLine, roles: ['gatekeeper', 'admin'], badge: 'NEW' },
+      { to: '/gate-poster', label: 'Gate QR Posters', icon: QrCode, roles: ['admin', 'gatekeeper'], badge: 'NEW' },
+      { to: '/scan-gate', label: 'Scan Gate QR', icon: ScanLine, roles: ['resident', 'admin', 'gatekeeper'] },
+      { to: '/car-gate', label: 'Car QR Gate', icon: ScanLine, roles: ['gatekeeper', 'admin'] },
       { to: '/visitors', label: 'Visitor Logs', icon: Users, roles: ['gatekeeper', 'admin'] },
       { to: '/staff-attendance', label: 'Daily Staff', icon: UserCheck, roles: ['gatekeeper', 'admin'] },
+      { to: '/service-access', label: 'Service Access', icon: ShieldCheck, roles: ['super_admin', 'admin', 'gatekeeper', 'resident'], badge: 'NEW' },
       { to: '/parking', label: 'Live Parking Map', icon: CarFront, roles: ['admin', 'resident', 'gatekeeper'] },
     ],
   },
@@ -98,6 +104,7 @@ const navGroups: NavGroup[] = [
     title: 'Resident Services',
     items: [
       { to: '/my-flat', label: 'My Flat & Vehicles', icon: Home, roles: ['resident'] },
+      { to: '/member-registration', label: 'Member Registration', icon: Users, roles: ['super_admin', 'admin', 'resident'], badge: 'REQ' },
       { to: '/pre-approve', label: 'Pre-Approve Guests', icon: QrCode, roles: ['resident', 'admin'] },
       { to: '/my-bills', label: 'My Bills', icon: ReceiptIndianRupee, roles: ['resident'] },
       { to: '/helpdesk', label: 'Helpdesk', icon: Wrench, roles: ['admin', 'resident'] },
@@ -133,6 +140,17 @@ const navGroups: NavGroup[] = [
       { to: '/community', label: 'Community Feed', icon: MessageSquare, roles: ['admin', 'resident'] },
       { to: '/polls', label: 'Society Polls', icon: Vote, roles: ['admin', 'resident'] },
       { to: '/emergency', label: 'Emergency SOS', icon: PhoneCall, roles: ['admin', 'resident', 'gatekeeper'] },
+    ],
+  },
+  {
+    title: 'Enterprise Suite',
+    items: [
+      { to: '/roles-permissions', label: 'Roles & Isolation', icon: ShieldCheck, roles: ['super_admin', 'admin'], badge: 'NEW' },
+      { to: '/finance-ledger', label: 'Double-Entry Ledger', icon: Scale, roles: ['admin'], badge: 'NEW' },
+      { to: '/facility-assets', label: 'Assets & Facility', icon: Wrench, roles: ['admin', 'gatekeeper'], badge: 'NEW' },
+      { to: '/vendor-portal', label: 'Vendor Work Orders', icon: Briefcase, roles: ['admin'], badge: 'NEW' },
+      { to: '/targeted-alerts', label: 'Targeted Broadcasts', icon: Radio, roles: ['admin'], badge: 'NEW' },
+      { to: '/kyc-pets', label: 'KYC, Family & Pets', icon: PawPrint, roles: ['admin', 'resident'], badge: 'NEW' },
     ],
   },
 ];
@@ -182,15 +200,15 @@ export function Sidebar({
         {/* Brand */}
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800/80">
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 shadow-sm shadow-emerald-600/30">
-              <img src="/logo.svg" alt="SocietyMitra" className="w-6 h-6" />
+            <div className="p-1.5 rounded-xl bg-[#0f2747] shadow-sm">
+              <img src="/logo.svg" alt="Society Mitra" className="w-6 h-6" />
             </div>
             <div>
-              <p className="font-display text-base font-extrabold leading-none text-slate-900 dark:text-white tracking-tight">
-                Society<span className="text-emerald-600 dark:text-emerald-400">Mitra</span>
+              <p className="font-display text-base font-extrabold leading-none text-[#0f2747] dark:text-white tracking-tight">
+                Society <span className="text-emerald-600 dark:text-emerald-400">Mitra</span>
               </p>
               <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-                Greenfield Heights CHS
+                Smart Living. Simple Management.
               </p>
             </div>
           </div>

@@ -28,7 +28,7 @@ export function PollsPage() {
   const load = async () => {
     try {
       const { data } = await api.get<{ polls: Poll[] }>('/community/polls');
-      setPolls(data.polls);
+      setPolls(Array.isArray(data.polls) ? data.polls : []);
     } catch (err) {
       notify(getApiError(err), 'error');
     }
@@ -101,7 +101,7 @@ export function PollsPage() {
               )}
 
               <div className="mt-4 space-y-2.5 flex-1">
-                {poll.options.map((opt) => {
+                {(Array.isArray(poll.options) ? poll.options : []).map((opt) => {
                   const selected = poll.myVote === opt.index;
                   return (
                     <button

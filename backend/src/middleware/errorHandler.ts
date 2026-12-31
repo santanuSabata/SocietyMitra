@@ -54,7 +54,7 @@ export function errorHandler(
   ) {
     res.status(503).json({
       error:
-        'Database connection unavailable. Provision Cloud SQL or configure DATABASE_URL to enable live data.',
+        'Legacy SQL endpoint unavailable. SocietyMitra uses the shared Cloud Firestore database.',
     });
     return;
   }

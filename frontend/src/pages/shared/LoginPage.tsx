@@ -4,8 +4,6 @@ import {
   ShieldCheck,
   Home,
   Building2,
-  Lock,
-  Mail,
   ArrowRight,
   Sun,
   Moon,
@@ -20,60 +18,67 @@ import { getApiError } from '../../api/client';
 const demoAccounts: {
   role: UserRole;
   title: string;
-  email: string;
-  pass: string;
   desc: string;
   icon: typeof Building2;
 }[] = [
   {
     role: 'super_admin',
     title: 'Super Admin (SaaS Owner)',
-    email: 'superadmin@societymitra.in',
-    pass: 'SuperAdmin@123',
     desc: 'All societies, plans, MRR & module feature flags',
     icon: Crown,
   },
   {
     role: 'admin',
     title: 'RWA Admin',
-    email: 'admin@societymitra.in',
-    pass: 'Admin@123',
     desc: 'ERP, 600 flats, billing, analytics & backups',
     icon: Building2,
   },
   {
     role: 'resident',
     title: 'Resident (A-102)',
-    email: 'resident@societymitra.in',
-    pass: 'Resident@123',
     desc: 'Bills, QR guest passes, Car QR & helpdesk',
     icon: Home,
   },
   {
     role: 'gatekeeper',
     title: 'Gatekeeper',
-    email: 'guard@societymitra.in',
-    pass: 'Guard@123',
     desc: 'OTP + camera check-in, Car QR Gate & parking',
     icon: ShieldCheck,
   },
 ];
 
 export function LoginPage() {
-  const [email, setEmail] = useState('admin@societymitra.in');
-  const [password, setPassword] = useState('Admin@123');
   const [submitting, setSubmitting] = useState(false);
-  const { login, switchDemoRole } = useAuth();
+  const [popupHelp, setPopupHelp] = useState<string | null>(null);
+  const { loginWithGoogle, switchDemoRole } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { notify } = useToast();
   const navigate = useNavigate();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAuthFailure = (err: unknown, fallback: string) => {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
+    const msg = getApiError(err, fallback);
+    if (
+      code === 'auth/popup-closed-by-user' ||
+      code === 'auth/cancelled-popup-request' ||
+      code === 'auth/popup-blocked'
+    ) {
+      setPopupHelp(msg);
+      notify(msg, 'info');
+      return;
+    }
+    notify(msg, 'error');
+  };
+
+  const handleGoogleSignIn = async () => {
     setSubmitting(true);
+    setPopupHelp(null);
     try {
-      const u = await login(email, password);
-      notify(`Welcome back, ${u.name}!`);
+      const u = await loginWithGoogle();
+      notify(`Welcome, ${u.name}!`);
       navigate(
         u.role === 'super_admin'
           ? '/super-admin'
@@ -82,7 +87,7 @@ export function LoginPage() {
           : '/'
       );
     } catch (err) {
-      notify(getApiError(err, 'Login failed'), 'error');
+      handleAuthFailure(err, 'Google sign-in failed');
     } finally {
       setSubmitting(false);
     }
@@ -90,6 +95,7 @@ export function LoginPage() {
 
   const handleQuickDemo = async (role: UserRole) => {
     setSubmitting(true);
+    setPopupHelp(null);
     try {
       const u = await switchDemoRole(role);
       notify(`Signed in as ${u.name} (${role})`);
@@ -101,7 +107,7 @@ export function LoginPage() {
           : '/'
       );
     } catch (err) {
-      notify(getApiError(err, 'Demo login failed. Ensure DB is running & seeded.'), 'error');
+      handleAuthFailure(err, 'Sign-in failed. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -120,18 +126,18 @@ export function LoginPage() {
 
       <div className="w-full max-w-5xl grid lg:grid-cols-2 rounded-3xl overflow-hidden shadow-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
         {/* Left Brand Showcase */}
-        <div className="relative overflow-hidden p-6 sm:p-9 lg:p-12 bg-gradient-to-br from-slate-900 via-emerald-950 to-teal-900 text-white flex flex-col justify-between">
+        <div className="relative overflow-hidden p-6 sm:p-9 lg:p-12 bg-gradient-to-br from-[#0f2747] via-[#133258] to-emerald-950 text-white flex flex-col justify-between">
           <div className="absolute -left-20 -bottom-20 w-72 h-72 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none" />
-          <div className="absolute right-0 top-0 w-56 h-56 rounded-full bg-teal-400/15 blur-3xl pointer-events-none" />
+          <div className="absolute right-0 top-0 w-56 h-56 rounded-full bg-sky-400/15 blur-3xl pointer-events-none" />
 
           <div className="relative">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-gradient-to-br from-emerald-400 to-teal-600 rounded-2xl shadow-lg shadow-emerald-900/50">
-                <img src="/logo.svg" alt="SocietyMitra" className="w-8 h-8" />
+              <div className="p-2 bg-emerald-600 rounded-2xl shadow-lg shadow-emerald-950/40">
+                <img src="/logo.svg" alt="Society Mitra" className="w-8 h-8" />
               </div>
               <div>
-                <h1 className="font-display text-2xl font-extrabold tracking-tight">SocietyMitra</h1>
-                <p className="text-emerald-200/90 text-xs font-medium">Smart Living. Simple Management.</p>
+                <h1 className="font-display text-2xl font-extrabold tracking-tight">Society Mitra</h1>
+                <p className="text-emerald-200/95 text-xs font-medium">Smart Living. Simple Management.</p>
               </div>
             </div>
 
@@ -180,56 +186,63 @@ export function LoginPage() {
             Use your account or launch a live role preview in one click.
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white dark:focus:bg-slate-800"
-                  placeholder="you@societymitra.in"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/80 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white dark:focus:bg-slate-800"
-                  placeholder="••••••••"
-                />
-              </div>
-            </div>
-
+          <div className="mt-6 space-y-3">
             <button
-              type="submit"
+              type="button"
+              onClick={handleGoogleSignIn}
               disabled={submitting}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-md shadow-emerald-600/20 disabled:opacity-60 transition-all"
+              className="w-full inline-flex items-center justify-center gap-3 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-md shadow-emerald-600/20 disabled:opacity-60 transition-all"
             >
-              {submitting ? 'Signing in...' : 'Sign In'}
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M21.8 12.23c0-.71-.06-1.4-.18-2.05H12v3.88h5.5a4.7 4.7 0 0 1-2.04 3.08v2.56h3.3c1.93-1.78 3.04-4.4 3.04-7.47Z"
+                />
+                <path
+                  fill="currentColor"
+                  d="M12 22c2.76 0 5.07-.91 6.76-2.47l-3.3-2.56c-.91.61-2.08.98-3.46.98-2.66 0-4.92-1.8-5.73-4.22H2.86v2.64A10.01 10.01 0 0 0 12 22Z"
+                />
+                <path
+                  fill="currentColor"
+                  d="M6.27 13.73A6.01 6.01 0 0 1 5.95 12c0-.6.11-1.18.32-1.73V7.63H2.86A10 10 0 0 0 2 12c0 1.61.39 3.13 1.07 4.37l3.2-2.64Z"
+                />
+                <path
+                  fill="currentColor"
+                  d="M12 6.05c1.5 0 2.85.52 3.91 1.53l2.93-2.93C17.06 2.98 14.75 2 12 2 8.08 2 4.69 4.24 2.86 7.63l3.41 2.64C7.08 7.85 9.34 6.05 12 6.05Z"
+                />
+              </svg>
+              {submitting ? 'Signing in...' : 'Continue with Google'}
               <ArrowRight className="w-4 h-4" />
             </button>
-          </form>
+            <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
+              Signs you in securely with Google and connects to your private society workspace.
+            </p>
+            {popupHelp && (
+              <div className="rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs text-amber-900 dark:text-amber-200 space-y-1.5">
+                <p>{popupHelp}</p>
+                <a
+                  href={typeof window !== 'undefined' ? window.location.href : '/'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-bold underline hover:text-amber-700 dark:hover:text-amber-100"
+                >
+                  Open app in a new tab if popups are blocked in preview →
+                </a>
+              </div>
+            )}
+          </div>
 
           <Link
             to="/register-rwa"
             className="mt-3 w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-emerald-300 dark:border-emerald-700/80 bg-emerald-50/70 dark:bg-emerald-500/10 hover:bg-emerald-100/80 text-emerald-800 dark:text-emerald-300 font-bold text-xs transition-colors"
           >
             New Housing Society? Register as RWA <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+          <Link
+            to="/member-join"
+            className="mt-2 w-full inline-flex items-center justify-center gap-2 py-2 px-4 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-[#0f2747] dark:text-slate-200 font-semibold text-xs transition-colors"
+          >
+            Have a member registration link? Join your society
           </Link>
 
           <div className="mt-6 pt-5 border-t border-slate-200/80 dark:border-slate-800">
@@ -255,8 +268,8 @@ export function LoginPage() {
                         <span className="text-sm font-bold text-slate-900 dark:text-white">
                           {acc.title}
                         </span>
-                        <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400">
-                          {acc.pass}
+                        <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                          Preview
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
